@@ -92,11 +92,15 @@ func (m *Monitor) SetValveStuck(value bool) {
 func (m *Monitor) Bypass() error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.valveOpened = true
-	m.bypassed = true
 	if m.valveStuck {
+		// The bypass valve failed to actuate. Exhaust keeps venting
+		// straight, so the bypass state must NOT be reported as active.
+		m.valveOpened = false
+		m.bypassed = false
 		return model.ErrBypassFailed
 	}
+	m.valveOpened = true
+	m.bypassed = true
 	return nil
 }
 

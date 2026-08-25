@@ -144,10 +144,22 @@ func (p *Process) Monitor(ctx context.Context, id string) error {
 }
 
 func (p *Process) Bypass() error {
-	_ = p.emission.Bypass()
-	p.setState(model.ProcessBypass)
-	p.record("bypass", "exceed")
-	return nil
+	for attempt := 0; attempt < 2; attempt++ {
+		if err := p.emission.Bypass(); err != nil {
+			// The bypass valve failed to actuate. Exhaust is still venting
+			// straight, so the process must NOT be marked as bypassed.
+			// Report the failure honestly and retry before giving up.
+			p.record("bypass-failed", err.Error())
+			if attempt == 0 {
+				continue
+			}
+			return err
+		}
+		p.setState(model.ProcessBypass)
+		p.record("bypass", "exceed")
+		return nil
+	}
+	return model.ErrBypassFailed
 }
 
 func (p *Process) Restore(id string) error {
