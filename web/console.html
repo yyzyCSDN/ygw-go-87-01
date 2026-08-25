@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>窑尾废气处理控制台</title>
+<style>
+body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; background: #101418; color: #d7e0e8; }
+header { padding: 16px 24px; border-bottom: 1px solid #26313b; }
+header h1 { margin: 0; font-size: 18px; font-weight: 600; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; padding: 24px; }
+.card { background: #171e25; border: 1px solid #26313b; border-radius: 10px; padding: 16px; }
+.card h2 { margin: 0 0 12px; font-size: 14px; color: #8aa2b6; font-weight: 600; }
+.value { font-size: 28px; font-weight: 700; }
+.value.over { color: #ff6b6b; }
+.value.ok { color: #43d17a; }
+table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+td, th { text-align: left; padding: 8px 6px; border-bottom: 1px solid #26313b; font-size: 13px; }
+th { color: #8aa2b6; font-weight: 500; }
+</style>
+</head>
+<body>
+<header><h1>窑尾废气处理控制台</h1></header>
+<div class="grid" id="cards"></div>
+<script>
+function fmt(v) { return v === null || v === undefined ? "—" : v; }
+async function refresh() {
+  const res = await fetch("/api/status");
+  const data = await res.json();
+  const cards = document.getElementById("cards");
+  cards.innerHTML = "";
+  const items = [
+    ["流程状态", data.process_state, "ok"],
+    ["风机状态", data.fan_state, "ok"],
+    ["联锁状态", data.interlock_state, "ok"],
+    ["排放浓度 mg/Nm3", data.emission.toFixed(1), data.over_limit ? "over" : "ok"],
+  ];
+  for (const [label, value, cls] of items) {
+    const card = document.createElement("div");
+    card.className = "card";
+    const h = document.createElement("h2");
+    h.textContent = label;
+    const v = document.createElement("div");
+    v.className = "value " + cls;
+    v.textContent = fmt(value);
+    card.appendChild(h);
+    card.appendChild(v);
+    cards.appendChild(card);
+  }
+}
+refresh();
+setInterval(refresh, 3000);
+</script>
+</body>
+</html>
