@@ -139,9 +139,27 @@ func (f *Fan) finishWait() {
 
 func (f *Fan) timeoutWait() {
 	f.mu.Lock()
-	defer f.mu.Unlock()
 	if f.pendingWaiters > 0 {
 		f.pendingWaiters--
+	}
+	// Only the final waiter owns the timeout recovery: while other waiters are
+	// still parked on the ready channel we must not tear it down beneath them.
+	if f.state != model.FanRamping || f.pendingWaiters > 0 {
+		f.mu.Unlock()
+		return
+	}
+	// Ready confirmation never arrived within the timeout. Reset out of ramping
+	// back to normal and hand out a fresh ready channel so the fan can start
+	// again instead of being wedged in "starting".
+	old := f.state
+	f.state = model.FanNormal
+	f.ready = make(chan struct{})
+	f.version++
+	f.invalidateCacheLocked()
+	listeners := append([]StateListener(nil), f.listeners...)
+	f.mu.Unlock()
+	for _, listener := range listeners {
+		listener.OnFanStateChange(old, model.FanNormal)
 	}
 }
 

@@ -23,7 +23,7 @@ type System struct {
 	Journal   *record.Journal
 }
 
-func Build(dir string) *System {
+func Build(dir string, cfg Config) *System {
 	fanUnit := fan.NewFan()
 	dedustUnit := dedust.NewDedust()
 	baghouse := dedust.NewBaghouse(64)
@@ -40,6 +40,7 @@ func Build(dir string) *System {
 		Emission:  monitor,
 		Interlock: interlock,
 		Journal:   journal,
+		ReadyWait: cfg.ReadyWait,
 	})
 	controller.SetLimit(model.Limit{Dedust: 30, Desulf: 200, Denox: 200})
 	monitor.Register(model.Unit{ID: "kiln-1-dedust", Kind: model.UnitDedust, State: model.UnitStandby})

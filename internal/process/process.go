@@ -23,6 +23,9 @@ type Options struct {
 	Emission  *emission.Monitor
 	Interlock *emission.Interlock
 	Journal   *record.Journal
+	// ReadyWait is how long Start waits for the fan ready signal before
+	// timing out. Defaults to 12s when unset.
+	ReadyWait time.Duration
 }
 
 type Process struct {
@@ -37,6 +40,7 @@ type Process struct {
 	journal   *record.Journal
 	fanState  model.FanState
 	lastFanVersion uint64
+	readyWait time.Duration
 	now       func() time.Time
 }
 
@@ -50,7 +54,11 @@ func NewProcess(opts Options) *Process {
 		emission:  opts.Emission,
 		interlock: opts.Interlock,
 		journal:   opts.Journal,
+		readyWait: opts.ReadyWait,
 		now:       time.Now,
+	}
+	if p.readyWait <= 0 {
+		p.readyWait = 12 * time.Second
 	}
 	if p.fan != nil {
 		p.fanState = p.fan.State()
@@ -112,7 +120,11 @@ func (p *Process) Start(ctx context.Context) error {
 		return model.ErrFanBusy
 	}
 	p.setState(model.ProcessTreating)
-	if err := p.RunFan(ctx, 12*time.Second); err != nil {
+	if err := p.RunFan(ctx, p.readyWait); err != nil {
+		// Roll back the optimistic treating transition so the start can be
+		// retried instead of being wedged by the idle guard on the next attempt.
+		p.setState(model.ProcessIdle)
+		p.record("start-failed", err.Error())
 		return err
 	}
 	p.record("start", "treating")
