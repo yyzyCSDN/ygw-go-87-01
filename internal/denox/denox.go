@@ -59,7 +59,11 @@ func (d *Denox) ApplyLimit(limit float64) error {
 	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	if limit == d.limit {
+		return nil
+	}
 	d.limit = limit
+	d.redispatchLocked(limit)
 	return nil
 }
 func (d *Denox) redispatchLocked(limit float64) {
