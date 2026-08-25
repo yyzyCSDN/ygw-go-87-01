@@ -41,8 +41,15 @@ func (f *Fan) SetState(next model.FanState) {
 		f.mu.Unlock()
 		return
 	}
+	old := f.state
 	f.state = next
+	f.version++
+	f.invalidateCacheLocked()
+	listeners := append([]StateListener(nil), f.listeners...)
 	f.mu.Unlock()
+	for _, listener := range listeners {
+		listener.OnFanStateChange(old, next)
+	}
 }
 
 func (f *Fan) CachedState(key string) model.FanState {
