@@ -37,7 +37,7 @@ func (f *Fan) State() model.FanState {
 
 func (f *Fan) SetState(next model.FanState) {
 	f.mu.Lock()
-	if !next.Valid() || f.state == next {
+	if f.manual || !next.Valid() || f.state == next {
 		f.mu.Unlock()
 		return
 	}
@@ -94,6 +94,9 @@ func (f *Fan) Subscribe(listener StateListener) {
 func (f *Fan) Start() error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.manual {
+		return model.ErrManualOverridden
+	}
 	if f.state == model.FanRamping {
 		return model.ErrFanBusy
 	}
@@ -164,6 +167,9 @@ func (f *Fan) SignalReady() {
 func (f *Fan) Reset() {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.manual {
+		return
+	}
 	f.state = model.FanNormal
 	f.ready = make(chan struct{})
 	f.pendingWaiters = 0
@@ -179,7 +185,7 @@ func (f *Fan) SetManual(value bool) {
 
 func (f *Fan) Drive(next model.FanState) {
 	f.mu.Lock()
-	if !next.Valid() || f.state == next {
+	if f.manual || !next.Valid() || f.state == next {
 		f.mu.Unlock()
 		return
 	}
